@@ -20,5 +20,5 @@ gem "simplecov", "~> 1.2"
 gem "sqlite3", "~> 2.10.2"
 
 group :development, :test do
-  gem 'rubocop', '~> 1.92', require: false
+  gem 'rubocop', '~> 1.93', require: false
 end
