@@ -227,6 +227,9 @@ module ConcernsOnRails
       # Other unsaved changes are saved with it, as `update` always has.
       def extend_expiry!(by:)
         expirable_check_duration!(by, "extend_expiry!", "a duration (by:)")
+        # A renewal only moves the expiry later; a non-positive one could expire a live record without the hooks.
+        raise ArgumentError, "ConcernsOnRails::Models::Expirable: extend_expiry! takes a positive duration (by:), got #{by.inspect}" unless by.to_f.positive?
+
         field = self.class.expirable_field
         if new_record? || will_save_change_to_attribute?(field)
           return update(field => expiry_extended(expiry_extension_base(self[field]), by))
@@ -256,7 +259,7 @@ module ConcernsOnRails
       # anything else (nil from an absent param included) raises the concern's
       # ArgumentError before any hook or write.
       def expirable_check_duration!(value, verb, what)
-        return if value.is_a?(ActiveSupport::Duration) || value.is_a?(Numeric)
+        return if (value.is_a?(ActiveSupport::Duration) || value.is_a?(Numeric)) && !(value.is_a?(Float) && !value.finite?)
 
         raise ArgumentError,
               "ConcernsOnRails::Models::Expirable: #{verb} takes #{what} " \

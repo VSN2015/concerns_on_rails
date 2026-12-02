@@ -70,8 +70,9 @@ module ConcernsOnRails
           # unique DB index rejected it). Each attempt runs in its own
           # savepoint: inside a caller's transaction a rejected UPDATE would
           # otherwise abort it on PostgreSQL and every retry would fail too.
-          define_method("regenerate_#{hashable_field}!") do
-            field = self.class.hashable_field
+          declared_field = hashable_field # captured: a subclass may re-declare another field
+          define_method("regenerate_#{declared_field}!") do
+            field = declared_field
             ConcernsOnRails::Support::UniqueRetry.with_retries(limit: MAX_GENERATION_ATTEMPTS, savepoint: self.class) do
               value = self.class.hashable_unique ? unique_hashable_value(field) : self.class.generate_hashable_value
               update!(field => value)

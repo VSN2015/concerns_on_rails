@@ -925,4 +925,47 @@ RSpec.describe ConcernsOnRails::Models::Duplicable do
       expect(copy.pi_reviews_count).to eq(7)
     end
   end
+
+  describe "counter declared on an STI subclass of the copied children" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table :sc_posts, force: true do |t|
+          t.string :title
+          t.integer :approved_count, default: 0, null: false
+        end
+        create_table :sc_comments, force: true do |t|
+          t.string :type
+          t.integer :sc_post_id
+        end
+      end
+      stub_const("ScComment", Class.new(TestModel) do
+        self.table_name = "sc_comments"
+        belongs_to :sc_post, class_name: "ScPost", optional: true
+      end)
+      stub_const("ScApprovedComment", Class.new(ScComment) do
+        include ConcernsOnRails::Models::CounterCacheable
+        counter_cacheable_by :sc_post, count: :approved_count
+      end)
+      stub_const("ScPost", Class.new(TestModel) do
+        self.table_name = "sc_posts"
+        include ConcernsOnRails::Models::Duplicable
+        has_many :sc_comments, class_name: "ScComment", foreign_key: :sc_post_id
+        duplicable_by associations: [:sc_comments]
+      end)
+    end
+
+    after do
+      %i[sc_posts sc_comments].each { |t| ActiveRecord::Base.connection.drop_table(t, if_exists: true) }
+    end
+
+    it "counts the copied subclass children once" do
+      post = ScPost.create!(title: "a")
+      2.times { ScApprovedComment.create!(sc_post: post) }
+      expect(post.reload.approved_count).to eq(2)
+
+      copy = ScPost.find(post.id).duplicate!
+      expect(copy.sc_comments.reload.count).to eq(2)
+      expect(ScPost.find(copy.id).approved_count).to eq(2)
+    end
+  end
 end

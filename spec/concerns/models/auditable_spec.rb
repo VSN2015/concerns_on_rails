@@ -822,4 +822,32 @@ describe ConcernsOnRails::Auditable do
       expect(klass.create!(price: 1).audit_trail.first["by"]).to eq("svc")
     end
   end
+
+  describe "a record loaded without the audit column (partial select)" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table :partial_audit_rows, force: true do |t|
+          t.integer :price
+          t.text :audit_log
+        end
+      end
+    end
+
+    after { ActiveRecord::Base.connection.drop_table(:partial_audit_rows) }
+
+    it "keeps the stored trail and appends to it" do
+      klass = Class.new(TestModel) do
+        self.table_name = "partial_audit_rows"
+        include ConcernsOnRails::Models::Auditable
+
+        auditable_by :price
+      end
+      rec = klass.create!(price: 1)
+      rec.update!(price: 2)
+
+      klass.select(:id, :price).find(rec.id).update!(price: 3)
+
+      expect(klass.find(rec.id).audit_trail.map { |e| e["to"] }).to eq([1, 2, 3])
+    end
+  end
 end

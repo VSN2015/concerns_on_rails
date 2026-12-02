@@ -209,7 +209,7 @@ module ConcernsOnRails
       def destroy_streaming(relation, purge, acted)
         klass = relation.klass
         trashed_keys(relation, klass, purge).each_slice(BatchOps::BATCH_SIZE) do |slice|
-          BatchOps.each_record(relation.unscope(:order).where(klass.primary_key => slice)) do |record|
+          BatchOps.each_record(BatchOps.full_rows(relation).unscope(:order).where(klass.primary_key => slice)) do |record|
             # soft_delete_purge! re-checks the row: the batch's copy may be stale.
             acted << record if record.send(:soft_delete_purge!)
           end

@@ -1,6 +1,7 @@
 require "active_support/concern"
 require "concerns_on_rails/support/column_guard"
 require "concerns_on_rails/support/edge_space"
+require "concerns_on_rails/support/scalar_param"
 
 module ConcernsOnRails
   module Models
@@ -93,6 +94,8 @@ module ConcernsOnRails
         def search_relation(query, ranked: nil)
           terms = search_terms(query)
           return all if terms.empty?
+          # No text column can hold a NUL, and the driver rejects one in a LIKE literal.
+          return none unless terms.all? { |term| Support::ScalarParam.nul_free?(term) }
 
           relation = terms.reduce(all) { |memo, term| memo.where(search_term_predicate(term)) }
           ranked = searchable_ranked if ranked.nil?

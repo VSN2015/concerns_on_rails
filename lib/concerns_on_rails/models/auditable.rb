@@ -4,6 +4,7 @@ require "concerns_on_rails/support/column_guard"
 require "concerns_on_rails/support/callable"
 require "concerns_on_rails/support/time_value"
 require "concerns_on_rails/support/native_json"
+require "concerns_on_rails/support/primary_key"
 require "concerns_on_rails/support/write_boundary"
 require "bigdecimal"
 require "json"
@@ -263,8 +264,16 @@ module ConcernsOnRails
       # change. (attribute_in_database is Rails 5.1+; fall back for 5.0.)
       def auditable_persisted_trail
         into = self.class.auditable_into
+        # A partial `select` that left the audit column out has no stored value to
+        # read (Rails' uninitialized sentinel decodes to []): read it from the row.
+        return auditable_decode(auditable_stored_trail_from_row(into)) unless has_attribute?(into)
+
         raw = respond_to?(:attribute_in_database) ? attribute_in_database(into.to_s) : self[into]
         auditable_decode(Support::NativeJson.reread(self, into, raw))
+      end
+
+      def auditable_stored_trail_from_row(into)
+        self.class.unscoped.where(Support::PrimaryKey.condition(self.class, id_in_database)).pick(into)
       end
 
       # Microsecond precision: at second precision two saves within the same

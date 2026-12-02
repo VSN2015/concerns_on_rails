@@ -463,4 +463,23 @@ describe ConcernsOnRails::Hashable do
       end
     end
   end
+
+  describe "regenerate_<field>! after a subclass re-declares another field" do
+    it "rewrites the field it was generated for, not the subclass's" do
+      ActiveRecord::Schema.define do
+        create_table(:two_codes, force: true) { |t| t.string :token, :ref }
+      end
+      parent = Class.new(TestModel) do
+        self.table_name = "two_codes"
+        include ConcernsOnRails::Hashable
+        hashable_by :token
+      end
+      child = Class.new(parent) { hashable_by :ref }
+      record = child.create!(token: "keep-token", ref: "keep-ref")
+      record.regenerate_token!
+      record.reload
+      expect(record.ref).to eq("keep-ref")
+      expect(record.token).not_to eq("keep-token")
+    end
+  end
 end

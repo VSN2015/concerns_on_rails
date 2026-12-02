@@ -362,4 +362,19 @@ describe ConcernsOnRails::Searchable do
       end.to raise_error(ArgumentError, /ranked: must be true or false/)
     end
   end
+
+  describe "a query with an interior NUL byte" do
+    it "matches nothing (no column can hold it) instead of raising, ranked or in :all mode" do
+      Post.create!(title: "ab", body: "")
+      expect(Post.search("a\u0000b").to_a).to eq([])
+      expect(Post.search("a\u0000b", ranked: true).to_a).to eq([])
+
+      all_mode = Class.new(TestModel) do
+        self.table_name = "posts"
+        include ConcernsOnRails::Searchable
+        searchable_by :title, mode: :all
+      end
+      expect(all_mode.search("ab a\u0000b").to_a).to eq([])
+    end
+  end
 end

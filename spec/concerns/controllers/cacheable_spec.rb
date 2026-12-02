@@ -245,6 +245,17 @@ describe ConcernsOnRails::Controllers::Cacheable do
       expect(stale.rendered).to be_nil
       expect(stale.response.headers["Last-Modified"]).to eq(stamp.httpdate)
     end
+
+    it "accepts a Date last_modified (compared at its UTC-midnight httpdate)" do
+      date = Date.new(2026, 1, 1)
+      fresh = instance(cacheable_class, headers: { "If-Modified-Since" => Time.utc(2026, 1, 2).httpdate })
+      expect(fresh.stale_resource?(last_modified: date)).to be(false)
+      expect(fresh.response.status).to eq(304)
+
+      stale = instance(cacheable_class, headers: { "If-Modified-Since" => Time.utc(2025, 1, 1).httpdate })
+      expect(stale.stale_resource?(last_modified: date)).to be(true)
+      expect(stale.response.headers["Last-Modified"]).to eq(date.httpdate)
+    end
   end
 
   describe "argument validation" do
