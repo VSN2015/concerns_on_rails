@@ -4,6 +4,7 @@ require "concerns_on_rails/support/column_guard"
 require "concerns_on_rails/support/callable"
 require "concerns_on_rails/support/time_value"
 require "concerns_on_rails/support/native_json"
+require "concerns_on_rails/support/primary_key"
 require "concerns_on_rails/support/write_boundary"
 require "bigdecimal"
 require "json"
@@ -71,6 +72,8 @@ module ConcernsOnRails
       extend ActiveSupport::Concern
 
       LABEL = "ConcernsOnRails::Models::Auditable".freeze
+      # ActiveModel's "original never loaded" marker (a private nodoc constant, same on Rails 6.0-8.1).
+      AUDIT_UNLOADED = ActiveModel::Attribute.const_get(:Uninitialized).const_get(:UNINITIALIZED_ORIGINAL_VALUE)
       DEFAULT_INTO = :audit_log
       DEFAULT_MAX_ENTRIES = 200
       # Distinguishes "actor: not passed" (take the gem-wide fallback) from an
@@ -263,8 +266,20 @@ module ConcernsOnRails
       # change. (attribute_in_database is Rails 5.1+; fall back for 5.0.)
       def auditable_persisted_trail
         into = self.class.auditable_into
+        # A partial `select` that left the audit column out has no stored value to
+        # read (Rails' uninitialized sentinel decodes to []): read it from the row.
+        # So does a rolled-back save of such a record: the column now holds our
+        # assigned entry, but its ORIGINAL is still the never-loaded sentinel.
+        if !has_attribute?(into) || (persisted? && attribute_was(into.to_s).equal?(AUDIT_UNLOADED))
+          return auditable_decode(auditable_stored_trail_from_row(into))
+        end
+
         raw = respond_to?(:attribute_in_database) ? attribute_in_database(into.to_s) : self[into]
         auditable_decode(Support::NativeJson.reread(self, into, raw))
+      end
+
+      def auditable_stored_trail_from_row(into)
+        self.class.base_class.unscoped.where(Support::PrimaryKey.condition(self.class, id_in_database)).pick(into)
       end
 
       # Microsecond precision: at second precision two saves within the same

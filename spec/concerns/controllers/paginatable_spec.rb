@@ -117,6 +117,21 @@ describe ConcernsOnRails::Controllers::Paginatable do
     expect(controller.response.headers["X-Total-Pages"]).to eq("5")
   end
 
+  it "counts the groups of a GROUP BY that names a SELECT alias (no HAVING)" do
+    10.times { |i| Widget.create!(name: "Widget #{i}") }
+    controller = controller_class.new(params: { per_page: 10 })
+    relation = Widget.select("lower(name) AS lname, COUNT(*) AS n").group("lname")
+    expect(controller.paginated(relation).to_a.size).to eq(10)
+    expect(controller.response.headers["X-Total-Count"]).to eq("50")
+  end
+
+  it "bounds the alias-grouped count to the caller's own window" do
+    controller = controller_class.new(params: { per_page: 10 })
+    relation = Widget.select("lower(name) AS lname, COUNT(*) AS n").group("lname").order("lname").limit(20)
+    expect(controller.paginated(relation).to_a.size).to eq(10)
+    expect(controller.response.headers["X-Total-Count"]).to eq("20")
+  end
+
   it "exposes pagination_meta without applying limit/offset" do
     controller = controller_class.new(params: { page: 2, per_page: 10 })
     meta = controller.pagination_meta(Widget.all)

@@ -822,4 +822,97 @@ describe ConcernsOnRails::Auditable do
       expect(klass.create!(price: 1).audit_trail.first["by"]).to eq("svc")
     end
   end
+
+  describe "a record loaded without the audit column (partial select)" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table :partial_audit_rows, force: true do |t|
+          t.integer :price
+          t.text :audit_log
+        end
+      end
+    end
+
+    after { ActiveRecord::Base.connection.drop_table(:partial_audit_rows) }
+
+    it "keeps the stored trail and appends to it" do
+      klass = Class.new(TestModel) do
+        self.table_name = "partial_audit_rows"
+        include ConcernsOnRails::Models::Auditable
+
+        auditable_by :price
+      end
+      rec = klass.create!(price: 1)
+      rec.update!(price: 2)
+
+      klass.select(:id, :price).find(rec.id).update!(price: 3)
+
+      expect(klass.find(rec.id).audit_trail.map { |e| e["to"] }).to eq([1, 2, 3])
+    end
+  end
+
+  describe "partial-select records (2026-12-02 review)" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table :partial_retry_rows, force: true do |t|
+          t.string :type
+          t.integer :price
+          t.string :name
+          t.text :audit_log
+        end
+        add_index :partial_retry_rows, :name, unique: true
+      end
+    end
+
+    let(:base) do
+      Class.new(TestModel) do
+        self.table_name = "partial_retry_rows"
+        include ConcernsOnRails::Models::Auditable
+
+        auditable_by :price
+        def self.name = "PartialRetryBase"
+      end
+    end
+
+    it "keeps the trail when a failed write is retried on the same partial-select instance" do
+      base.create!(price: 0, name: "taken")
+      rec = base.create!(price: 1, name: "mine")
+      rec.update!(price: 2)
+      partial = base.select(:id, :price, :name).find(rec.id)
+      partial.price = 3
+      partial.name = "taken"
+      expect { partial.save! }.to raise_error(ActiveRecord::RecordNotUnique)
+      partial.name = "mine2"
+      partial.save!
+
+      expect(base.find(rec.id).audit_trail.map { |e| e["to"] }).to eq([1, 2, 3])
+    end
+
+    it "starts from an empty trail when the loaded column is genuinely NULL and a save was rolled back" do
+      base.create!(price: 0, name: "taken")
+      rec = base.new(name: "mine")
+      rec.save!(validate: false)
+      rec.update_column(:audit_log, nil)
+      rec = base.find(rec.id)
+      rec.price = 5
+      rec.name = "taken"
+      expect { rec.save! }.to raise_error(ActiveRecord::RecordNotUnique)
+      rec.name = "mine2"
+      rec.save!
+
+      expect(base.find(rec.id).audit_trail.map { |e| e["to"] }).to eq([5])
+    end
+
+    it "reads the trail through the STI base after becomes! to a subclass" do
+      stub_const("PartialRetryBase", base)
+      sub = Class.new(base) { def self.name = "PartialRetrySub" }
+      stub_const("PartialRetrySub", sub)
+      rec = base.create!(price: 1)
+      moved = base.select(:id, :price, :type).find(rec.id).becomes!(sub)
+      moved.price = 2
+      moved.save!
+
+      expect(base.find(rec.id).audit_trail.map { |e| e["to"] }).to eq([1, 2])
+    end
+  end
 end

@@ -496,7 +496,8 @@ module ConcernsOnRails
         since = http_cache_parse_http_date(header)
         return false unless since
 
-        last_modified.to_i <= since.to_i
+        # Compare the instant the Last-Modified header carries: a Date has no to_i (its httpdate is UTC midnight).
+        Time.httpdate(last_modified.httpdate).to_i <= since.to_i
       end
 
       def http_cache_parse_http_date(value)

@@ -277,7 +277,7 @@ module ConcernsOnRails
       # The count with the caller's own LIMIT/OFFSET stripped (every path below
       # does); paginatable_total then bounds it to the caller's window.
       def paginatable_unwindowed_total(relation)
-        if paginatable_distinct_select?(relation) || paginatable_grouped_having_select?(relation)
+        if paginatable_distinct_select?(relation) || paginatable_grouped_select?(relation)
           return paginatable_distinct_select_total(relation)
         end
 
@@ -328,17 +328,17 @@ module ConcernsOnRails
         paginatable_distinct?(relation) && relation.select_values.any? && relation.group_values.empty?
       end
 
-      # A grouped relation whose HAVING can name a SELECT alias
-      # (`select("category, COUNT(*) AS n").group(:category).having("n > 1")`,
-      # valid on SQLite and MySQL): the plain count strips the select list, and
-      # the alias HAVING reads with it (`no such column: n`, a 500). Counting the
+      # A grouped relation with a select list: its GROUP BY (or HAVING) can name
+      # a SELECT alias (`select("lower(name) AS lname, COUNT(*) AS n").group("lname")`,
+      # valid on SQLite, MySQL and PostgreSQL): the plain count strips the select
+      # list, and the alias with it (`no such column: lname`, a 500). Counting the
       # relation's own SQL as a subquery keeps the list; a grouped relation
-      # without a HAVING or a select list has no alias to lose and keeps the
-      # plain GROUP BY count.
-      def paginatable_grouped_having_select?(relation)
-        return false unless %i[select_values group_values having_clause].all? { |reader| relation.respond_to?(reader) }
+      # without a select list has no alias to lose and keeps the plain GROUP BY
+      # count.
+      def paginatable_grouped_select?(relation)
+        return false unless %i[select_values group_values].all? { |reader| relation.respond_to?(reader) }
 
-        relation.group_values.any? && relation.select_values.any? && !relation.having_clause.empty?
+        relation.group_values.any? && relation.select_values.any?
       end
 
       # `.distinct`, or DISTINCT spelled inside the select list itself:

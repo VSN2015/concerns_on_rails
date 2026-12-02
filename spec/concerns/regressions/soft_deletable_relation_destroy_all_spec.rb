@@ -1240,3 +1240,42 @@ describe "SoftDeletable destroy_all on a relation or an association" do
     end
   end
 end
+
+# Audit 2026-12-02 (C-1): the purge half of a trash-scoped destroy_all iterated
+# the caller's partial select as is, hard-destroying instances missing their
+# columns (counter cache never decremented, lock_version unread).
+describe "SoftDeletable trash purge on a partial select" do
+  before do
+    ActiveRecord::Schema.define do
+      create_table :cps_authors, force: true do |t|
+        t.integer :cps_notes_count, default: 0, null: false
+      end
+      create_table :cps_notes, force: true do |t|
+        t.integer :cps_author_id
+        t.datetime :deleted_at
+      end
+    end
+    stub_const("CpsAuthor", Class.new(TestModel) { self.table_name = "cps_authors" })
+    stub_const("CpsNote", Class.new(TestModel) do
+      self.table_name = "cps_notes"
+      include ConcernsOnRails::Models::SoftDeletable
+    end)
+    CpsNote.belongs_to :cps_author, class_name: "CpsAuthor", counter_cache: :cps_notes_count, optional: true
+  end
+
+  after do
+    %i[cps_notes cps_authors].each { |t| ActiveRecord::Base.connection.drop_table(t, if_exists: true) }
+  end
+
+  it "purges a trashed row selected with select(:id) like a whole one" do
+    author = CpsAuthor.create!
+    note = CpsNote.create!(cps_author: author)
+    note.soft_delete!
+    expect(author.reload.cps_notes_count).to eq(1)
+
+    CpsNote.only_deleted.select(:id).destroy_all
+
+    expect(CpsNote.unscoped.where(id: note.id)).not_to exist
+    expect(author.reload.cps_notes_count).to eq(0)
+  end
+end

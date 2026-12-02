@@ -755,6 +755,22 @@ describe ConcernsOnRails::Expirable do
       expect(token.log).to be_nil
     end
 
+    it "extend_expiry! refuses a zero or negative by: (it could expire a live record without the hooks)" do
+      token = hooked.create!(expires_at: 1.hour.from_now)
+      [-1.day, 0, -5, 0.seconds].each do |by|
+        expect { token.extend_expiry!(by: by) }.to raise_error(ArgumentError, /positive duration/), by.inspect
+      end
+      expect(token.reload.expired?).to be(false)
+    end
+
+    it "expire_in!/extend_expiry! raise ArgumentError, not FloatDomainError, for a non-finite Float" do
+      token = hooked.create!
+      [Float::INFINITY, -Float::INFINITY, Float::NAN].each do |bad|
+        expect { token.expire_in!(bad) }.to raise_error(ArgumentError, /expire_in! takes a duration/)
+        expect { token.extend_expiry!(by: bad) }.to raise_error(ArgumentError, /extend_expiry! takes a duration/)
+      end
+    end
+
     it "expire_in! rejects a non-duration instead of raising NoMethodError" do
       expect { hooked.create!.expire_in!("soon") }
         .to raise_error(ArgumentError, /expire_in! takes a duration/)
@@ -822,6 +838,16 @@ describe ConcernsOnRails::Expirable do
       expect(token.reload.expires_at).to be_nil
       expect(token.active?).to be(true)
       expect(token.time_until_expiry).to be_nil
+    end
+  end
+
+  describe "extend_expiry! with a non-finite or exotic Numeric (2026-12-02 review)" do
+    it "accepts finite Rational/BigDecimal and raises ArgumentError for BigDecimal NaN/Infinity" do
+      token = ApiToken.create!(value: "live", expires_at: 1.hour.from_now)
+      expect { token.extend_expiry!(by: Rational(3, 2)) }.not_to raise_error
+      expect { token.extend_expiry!(by: BigDecimal("10")) }.not_to raise_error
+      expect { token.extend_expiry!(by: BigDecimal("NaN")) }.to raise_error(ArgumentError)
+      expect { token.extend_expiry!(by: BigDecimal("Infinity")) }.to raise_error(ArgumentError)
     end
   end
 end

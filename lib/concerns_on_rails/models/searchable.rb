@@ -1,6 +1,7 @@
 require "active_support/concern"
 require "concerns_on_rails/support/column_guard"
 require "concerns_on_rails/support/edge_space"
+require "concerns_on_rails/support/scalar_param"
 
 module ConcernsOnRails
   module Models
@@ -93,6 +94,8 @@ module ConcernsOnRails
         def search_relation(query, ranked: nil)
           terms = search_terms(query)
           return all if terms.empty?
+          # No text column can hold a NUL, and the driver rejects one in a LIKE literal.
+          return none unless terms.all? { |term| Support::ScalarParam.nul_free?(term) }
 
           relation = terms.reduce(all) { |memo, term| memo.where(search_term_predicate(term)) }
           ranked = searchable_ranked if ranked.nil?
@@ -173,6 +176,12 @@ module ConcernsOnRails
         def search_term_rank(term)
           fields = searchable_fields
           tiers = RANK_TIERS.fetch(searchable_match)
+          # A NUL matches nothing (search is `none`) and the driver rejects it in a LIKE: the worst rank.
+          unless Support::ScalarParam.nul_free?(term)
+            worst = tiers.size * fields.size # a CASE, not a bare integer: ORDER BY <n> is a column position
+            return Arel::Nodes::Case.new.when(Arel.sql("1 = 0")).then(worst).else(worst)
+          end
+
           node = Arel::Nodes::Case.new
           tiers.each_with_index do |tier, tier_index|
             pattern = search_like_pattern(term, tier)

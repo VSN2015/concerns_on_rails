@@ -871,7 +871,7 @@ token.expire!                       # expires_at = now (nil or "" also mean now)
 token.expire!(2.hours.from_now)     # explicit time (a Time, or a parseable String); never pushes an expiry later
 token.expire!("garbage")            # ArgumentError, raised before any hook runs (a String must name a year)
 token.expire_in!(15.minutes)        # absolute lifetime from now, whatever the current expiry
-token.extend_expiry!(by: 1.day)     # pushes expiry forward
+token.extend_expiry!(by: 1.day)     # pushes expiry forward (a zero/negative by: raises ArgumentError)
 token.clear_expiry!                 # never expires (nil)
 ```
 

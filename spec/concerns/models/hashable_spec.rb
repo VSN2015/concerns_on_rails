@@ -463,4 +463,57 @@ describe ConcernsOnRails::Hashable do
       end
     end
   end
+
+  describe "regenerate_<field>! after a subclass re-declares another field" do
+    it "rewrites the field it was generated for, not the subclass's" do
+      ActiveRecord::Schema.define do
+        create_table(:two_codes, force: true) { |t| t.string :token, :ref }
+      end
+      parent = Class.new(TestModel) do
+        self.table_name = "two_codes"
+        include ConcernsOnRails::Hashable
+        hashable_by :token
+      end
+      child = Class.new(parent) { hashable_by :ref }
+      record = child.create!(token: "keep-token", ref: "keep-ref")
+      record.regenerate_token!
+      record.reload
+      expect(record.ref).to eq("keep-ref")
+      expect(record.token).not_to eq("keep-token")
+    end
+  end
+
+  describe "regenerate_<field>! keeps its own declaration's options (2026-12-02 review)" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table(:two_codes, force: true) { |t| t.string :token, :ref }
+      end
+    end
+
+    it "generates with the declaring class's type after a subclass re-declares another field with another type" do
+      parent = Class.new(TestModel) do
+        self.table_name = "two_codes"
+        include ConcernsOnRails::Hashable
+        hashable_by :token, type: :uuid
+      end
+      child = Class.new(parent) { hashable_by :ref, type: :integer, length: 6 }
+      record = child.create!
+      record.regenerate_token!
+
+      expect(record.reload.token).to match(/\A\h{8}-\h{4}-/)
+    end
+
+    it "keeps the prefix and length of its own declaration after a same-class re-declaration" do
+      klass = Class.new(TestModel) do
+        self.table_name = "two_codes"
+        include ConcernsOnRails::Hashable
+        hashable_by :token, type: :hex, length: 4, prefix: "t_"
+        hashable_by :ref, type: :integer, length: 6
+      end
+      record = klass.create!
+      record.regenerate_token!
+
+      expect(record.reload.token).to match(/\At_\h{8}\z/)
+    end
+  end
 end

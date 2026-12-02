@@ -1,5 +1,24 @@
 <!-- CHANGELOG.md -->
 
+## Unreleased
+
+Bug fixes from the 2026-12-02 audit of 1.37.0. **Upgrade soon if you use Auditable** (a partial `select` could erase the audit trail).
+
+### Upgrade notes
+
+- **Expirable:** `extend_expiry!` with a zero or negative `by:` now raises ArgumentError (it used to expire the record without firing the expire hooks; use `expire!`/`expire_in!`).
+
+### Fixed
+
+- **Auditable:** saving a record loaded with a `select` that omits the audit column erased the stored trail.
+- **SoftDeletable:** `only_deleted.select(:id).destroy_all` purged incomplete records (counter caches not decremented, StaleObjectError with `lock_version`).
+- **Paginatable:** a grouped relation whose GROUP BY names a select alias raised on the count.
+- **Searchable:** a query with an interior NUL byte raised (500); `search` now matches nothing and `search_rank` ranks it last.
+- **Duplicable:** a counter cache declared on an STI subclass of a copied child was not reset, so the copy double-counted.
+- **Cacheable:** a `Date` `last_modified` raised on any `If-Modified-Since` request.
+- **Hashable:** `regenerate_<field>!` used the field and settings of a later (or subclass) declaration instead of its own.
+- **Expirable:** an infinite/NaN duration raises ArgumentError instead of FloatDomainError.
+
 ## 1.37.0 (2026-11-27)
 
 Idempotentable now ships as the standalone `idempotentable` gem; the include path is unchanged.

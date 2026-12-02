@@ -609,7 +609,10 @@ module ConcernsOnRails
             child = counter_cache_safe_klass(reflection)
             next [] unless child
 
-            counter_cacheable_columns(klass, child) + native_counter_cache_columns(klass, reflection, child)
+            # A rule or counter_cache declared on an STI subclass of the child counts too.
+            [child, *child.descendants].flat_map do |counting|
+              counter_cacheable_columns(klass, counting) + native_counter_cache_columns(klass, reflection, counting)
+            end
           end
           columns.map(&:to_s).uniq & klass.column_names
         end
