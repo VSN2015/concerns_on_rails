@@ -840,4 +840,14 @@ describe ConcernsOnRails::Expirable do
       expect(token.time_until_expiry).to be_nil
     end
   end
+
+  describe "extend_expiry! with a non-finite or exotic Numeric (2026-12-02 review)" do
+    it "accepts finite Rational/BigDecimal and raises ArgumentError for BigDecimal NaN/Infinity" do
+      token = ApiToken.create!(value: "live", expires_at: 1.hour.from_now)
+      expect { token.extend_expiry!(by: Rational(3, 2)) }.not_to raise_error
+      expect { token.extend_expiry!(by: BigDecimal("10")) }.not_to raise_error
+      expect { token.extend_expiry!(by: BigDecimal("NaN")) }.to raise_error(ArgumentError)
+      expect { token.extend_expiry!(by: BigDecimal("Infinity")) }.to raise_error(ArgumentError)
+    end
+  end
 end

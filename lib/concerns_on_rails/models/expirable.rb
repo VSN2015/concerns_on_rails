@@ -259,7 +259,7 @@ module ConcernsOnRails
       # anything else (nil from an absent param included) raises the concern's
       # ArgumentError before any hook or write.
       def expirable_check_duration!(value, verb, what)
-        return if (value.is_a?(ActiveSupport::Duration) || value.is_a?(Numeric)) && !(value.is_a?(Float) && !value.finite?)
+        return if value.is_a?(ActiveSupport::Duration) || (value.is_a?(Numeric) && value.finite?)
 
         raise ArgumentError,
               "ConcernsOnRails::Models::Expirable: #{verb} takes #{what} " \

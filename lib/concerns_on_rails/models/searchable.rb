@@ -176,6 +176,12 @@ module ConcernsOnRails
         def search_term_rank(term)
           fields = searchable_fields
           tiers = RANK_TIERS.fetch(searchable_match)
+          # A NUL matches nothing (search is `none`) and the driver rejects it in a LIKE: the worst rank.
+          unless Support::ScalarParam.nul_free?(term)
+            worst = tiers.size * fields.size # a CASE, not a bare integer: ORDER BY <n> is a column position
+            return Arel::Nodes::Case.new.when(Arel.sql("1 = 0")).then(worst).else(worst)
+          end
+
           node = Arel::Nodes::Case.new
           tiers.each_with_index do |tier, tier_index|
             pattern = search_like_pattern(term, tier)

@@ -141,7 +141,7 @@ and may be called multiple times, rather than the `<concern>_by` form.)
   `expiring_within` scopes (affixable via `prefix:`/`suffix:`). Batch `expire_all` (single-
   UPDATE fast path when `expire!` is unoverridden AND the model has no validators; never on STI).
   `expire!`/`expire_all` with nil/blank mean "now"; an unparseable time raises before hooks;
-  neither pushes a saved expiry later (`expire!` is then a no-op that still saves the record's other pending changes; only `expire_in!`/`extend_expiry!` may, and both raise ArgumentError for anything but a Duration/Numeric). On a `date` column `expire!`'s hook decision, its blank-time default (today's Date) and `time_until_expiry` (0 when `expired?`, else to the start of the date in `Time.zone`) and `extend_expiry!`'s expired-or-live base all work in `Time.zone`, never ENV TZ.
+  neither pushes a saved expiry later (`expire!` is then a no-op that still saves the record's other pending changes; only `expire_in!`/`extend_expiry!` may, and both raise ArgumentError for anything but a finite Duration/Numeric; `extend_expiry!` also for a non-positive `by:`). On a `date` column `expire!`'s hook decision, its blank-time default (today's Date) and `time_until_expiry` (0 when `expired?`, else to the start of the date in `Time.zone`) and `extend_expiry!`'s expired-or-live base all work in `Time.zone`, never ENV TZ.
   When affixed, Expirable/Activatable/Schedulable also define AFFIXED predicates (plain
   ones kept; internal logic uses private checks, so sibling collisions can't flip
   `toggle_active!`, and the batch verbs build their row predicates inline); an affixed predicate
@@ -353,7 +353,7 @@ and may be called multiple times, rather than the `<concern>_by` form.)
 
 ### Controller concerns (`lib/concerns_on_rails/controllers/`)
 
-- **`Paginatable`** — offset pagination (`paginated`, `pagination_meta`) + `X-*` headers. `paginate_by` re-declared in a subclass changes only what it passes (UNSET sentinel; `style:` re-derives both param paths); `page`/`per_page` are exact whole numbers (`ScalarParam.to_i` via `NumericOperand`, anything else the default); a grouped relation with select list + HAVING is counted as a subquery. A relation already carrying `limit`/`offset` is paged INSIDE that window (offset/limit combined on the caller's own relation; the COUNT bounded to `Support::CallerWindow.rows_in` = max(0, min(L, N - O))).
+- **`Paginatable`** — offset pagination (`paginated`, `pagination_meta`) + `X-*` headers. `paginate_by` re-declared in a subclass changes only what it passes (UNSET sentinel; `style:` re-derives both param paths); `page`/`per_page` are exact whole numbers (`ScalarParam.to_i` via `NumericOperand`, anything else the default); a grouped relation with a select list is counted as a subquery (a GROUP BY may name a select alias). A relation already carrying `limit`/`offset` is paged INSIDE that window (offset/limit combined on the caller's own relation; the COUNT bounded to `Support::CallerWindow.rows_in` = max(0, min(L, N - O))).
 - **`Filterable`** — declarative URL-param filtering (`filter_by`: direct-where / `scope:` /
   `with:` lambda) + comparison operators (`?price_gte=` suffix or `?price[gte]=` bracket form,
   from a frozen allow-list mapped to fixed Arel nodes) and type coercion; an uncastable

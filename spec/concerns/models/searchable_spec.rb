@@ -377,4 +377,12 @@ describe ConcernsOnRails::Searchable do
       expect(all_mode.search("ab a\u0000b").to_a).to eq([])
     end
   end
+
+  describe "search_rank with an interior NUL byte (2026-12-02 review)" do
+    it "returns a constant rank instead of a LIKE the driver rejects" do
+      Post.create!(title: "ab", body: "")
+      expect { Post.order(Post.search_rank("a\u0000b")).to_a }.not_to raise_error
+      expect(Post.pluck(Post.search_rank("a\u0000b"))).to eq([6])
+    end
+  end
 end

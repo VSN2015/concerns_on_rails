@@ -70,11 +70,13 @@ module ConcernsOnRails
           # unique DB index rejected it). Each attempt runs in its own
           # savepoint: inside a caller's transaction a rejected UPDATE would
           # otherwise abort it on PostgreSQL and every retry would fail too.
-          declared_field = hashable_field # captured: a subclass may re-declare another field
+          # Field AND generation options are captured: a subclass (or a later call) may re-declare another field.
+          declared_field = hashable_field
+          declared = { type: options[:type], length: options[:length], alphabet: options[:alphabet], prefix: prefix }
           define_method("regenerate_#{declared_field}!") do
             field = declared_field
             ConcernsOnRails::Support::UniqueRetry.with_retries(limit: MAX_GENERATION_ATTEMPTS, savepoint: self.class) do
-              value = self.class.hashable_unique ? unique_hashable_value(field) : self.class.generate_hashable_value
+              value = unique ? unique_hashable_value(field, **declared) : self.class.generate_hashable_value(**declared)
               update!(field => value)
             end
           end
@@ -84,15 +86,16 @@ module ConcernsOnRails
       class_methods do
         # Generate a new random value using the configured type/length/alphabet,
         # with `prefix:` prepended when configured.
-        def generate_hashable_value
-          value = case hashable_type
-                  when :hex     then SecureRandom.hex(hashable_length)
+        def generate_hashable_value(type: hashable_type, length: hashable_length, alphabet: hashable_alphabet,
+                                    prefix: hashable_prefix)
+          value = case type
+                  when :hex     then SecureRandom.hex(length)
                   when :uuid    then SecureRandom.uuid
-                  when :integer then hashable_fixed_width_integer
-                  when :custom  then ConcernsOnRails::Support::RandomValue.from_alphabet(hashable_alphabet, hashable_length)
-                  else raise ArgumentError, "#{LABEL}: unknown type '#{hashable_type}'"
+                  when :integer then hashable_fixed_width_integer(length)
+                  when :custom  then ConcernsOnRails::Support::RandomValue.from_alphabet(alphabet, length)
+                  else raise ArgumentError, "#{LABEL}: unknown type '#{type}'"
                   end
-          hashable_prefix ? "#{hashable_prefix}#{value}" : value
+          prefix ? "#{prefix}#{value}" : value
         end
 
         private
@@ -100,9 +103,9 @@ module ConcernsOnRails
         # Fixed width: draw from [10^(n-1), 10^n) so a `length: 6` code is
         # always 6 digits — SecureRandom.random_number(10**6) alone can return
         # e.g. 4213. length: 1 keeps the full 0-9 range.
-        def hashable_fixed_width_integer
-          min = hashable_length == 1 ? 0 : 10**(hashable_length - 1)
-          SecureRandom.random_number((10**hashable_length) - min) + min
+        def hashable_fixed_width_integer(length = hashable_length)
+          min = length == 1 ? 0 : 10**(length - 1)
+          SecureRandom.random_number((10**length) - min) + min
         end
       end
 
@@ -229,9 +232,9 @@ module ConcernsOnRails
       # its type condition and would miss a sibling subclass's value. An
       # encrypted field is checked through its blind index (the ciphertext
       # column never matches); one without an index cannot be checked at all.
-      def unique_hashable_value(field)
+      def unique_hashable_value(field, **options)
         ConcernsOnRails::Models::Hashable::MAX_GENERATION_ATTEMPTS.times do
-          candidate = self.class.generate_hashable_value
+          candidate = self.class.generate_hashable_value(**options)
           condition = ConcernsOnRails::Support::EncryptedLookup.condition(self.class, field, candidate)
           return candidate if condition.nil? || !self.class.base_class.unscoped.exists?(condition)
         end
