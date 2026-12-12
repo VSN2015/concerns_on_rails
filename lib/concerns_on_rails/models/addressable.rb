@@ -510,9 +510,13 @@ module ConcernsOnRails
       def stamp_address_fingerprint
         column = self.class.addressable_fingerprint_column
         return unless column
-        # A partial `select` load lacks a column: the digest cannot be recomputed,
-        # so the stored one stays as it is (as normalization skips it too).
-        return unless ([column] + self.class.addressable_fields.values).all? { |name| has_attribute?(name) }
+        # A partial `select` load lacks a column the digest needs. Untouched
+        # address columns leave the stored digest as it is; a CHANGED one with
+        # the digest unrecomputable must not keep a stale digest, so it falls
+        # through to the reads below and raises MissingAttributeError.
+        fields = self.class.addressable_fields.values
+        return unless ([column] + fields).all? { |name| has_attribute?(name) } ||
+                      fields.any? { |name| has_attribute?(name) && will_save_change_to_attribute?(name) }
 
         fingerprint = address_fingerprint
         self[column] = fingerprint unless self[column] == fingerprint

@@ -585,6 +585,15 @@ describe ConcernsOnRails::Auditable do
       expect(stored.values_at("from", "to")).to eq([nil, "a"])
     end
 
+    it "is not answered stale after an in-place edit of a nested entry of the column" do
+      doc = klass.find(klass.create!(title: "a").id)
+      expect(doc.audit_trail.first["to"]).to eq("a")
+
+      doc.audit_log.first["to"] = "edited"
+
+      expect(doc.audit_trail.first["to"]).to eq("edited")
+    end
+
     it "still reads (and extends) a trail stored double-encoded by an earlier version" do
       doc = klass.create!(title: "a")
       legacy = JSON.generate([{ "field" => "title", "from" => nil, "to" => "a", "at" => Time.now.utc.iso8601(6) }])

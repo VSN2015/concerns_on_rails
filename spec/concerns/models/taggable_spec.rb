@@ -311,6 +311,27 @@ describe ConcernsOnRails::Taggable do
       expect(TagArticle.order(id: :desc).limit(1).offset(1).all_tags).to eq(["mid"])
     end
 
+    it "resolves a grouped, aggregate-ordered window with its GROUP BY intact (all_tags and tag_counts)" do
+      ActiveRecord::Schema.define do
+        create_table :tag_comments, force: true do |t|
+          t.integer :tag_article_id
+        end
+      end
+      stub_const("TagComment", Class.new(TestModel) { self.table_name = "tag_comments" })
+      TagArticle.has_many :comments, class_name: "TagComment", foreign_key: :tag_article_id
+      a = TagArticle.create!(title: "a", tag_list: "a")
+      b = TagArticle.create!(title: "b", tag_list: "b")
+      c = TagArticle.create!(title: "c", tag_list: "c")
+      3.times { TagComment.create!(tag_article_id: c.id) }
+      2.times { TagComment.create!(tag_article_id: b.id) }
+      TagComment.create!(tag_article_id: a.id)
+
+      top = TagArticle.left_joins(:comments).group(:id).order(Arel.sql("COUNT(tag_comments.id) DESC")).limit(2)
+      expect(top.map(&:id)).to eq([c.id, b.id])
+      expect(top.all_tags).to eq(%w[b c])
+      expect(top.tag_counts.keys).to match_array(%w[b c])
+    end
+
     context "when the model carries an ordering default_scope" do
       # SELECT DISTINCT with an ORDER BY on a column that is not in the select
       # list is a hard error on PostgreSQL ("for SELECT DISTINCT, ORDER BY

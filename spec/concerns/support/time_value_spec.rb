@@ -64,6 +64,11 @@ RSpec.describe ConcernsOnRails::Support::TimeValue do
       expect(cast!("2028-02-29")).to eq(Time.utc(2028, 2, 29))
     end
 
+    it "reads the calendar as proleptic Gregorian, like Time.zone.parse" do
+      expect(cast!("1582-10-10")).to eq(Time.utc(1582, 10, 10)) # inside the Julian switch gap, a real day here
+      expect { cast!("1500-02-29") }.to raise_error(ArgumentError, /cannot be parsed as a time for 'happened_at'/)
+    end
+
     # Under time-zone awareness the column's cast is Time.zone.parse, which
     # finds a date in almost anything: "junk" is June 1st ("jun"), "Monday"
     # and "10:30" are today. A String argument must name a year.

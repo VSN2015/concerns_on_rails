@@ -284,7 +284,7 @@ module ConcernsOnRails
         else false
         end
       end
-      private_class_method :each_row, :whole_table_select?, :joined?, :unjoined, :limited_keys, :plain_column?,
+      private_class_method :each_row, :whole_table_select?, :joined?, :unjoined, :plain_column?,
                            :conditional_counters?, :audited_writes?
 
       # The validate callbacks every ActiveRecord model carries out of the box

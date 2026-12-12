@@ -177,9 +177,10 @@ module ConcernsOnRails
       end
 
       # Each part is in range, but "2026-02-30" is not a day: Time.zone.parse
-      # rolls it over to March 2nd (a date column refuses it).
+      # rolls it over to March 2nd (a date column refuses it). Proleptic
+      # Gregorian, as Time.zone.parse reads it ("1582-10-10" is a real day).
       def real_date?(parts)
-        !(parts.key?(:mon) && parts.key?(:mday)) || ::Date.valid_date?(parts[:year], parts[:mon], parts[:mday])
+        !(parts.key?(:mon) && parts.key?(:mday)) || ::Date.valid_date?(parts[:year], parts[:mon], parts[:mday], ::Date::GREGORIAN)
       end
 
       def date_words_only?(string, parts)

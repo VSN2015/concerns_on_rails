@@ -164,7 +164,7 @@ module ConcernsOnRails
         return cached[1].dup if cached && cached[0] == raw
 
         decoded = auditable_decode(raw)
-        @_auditable_trail = [raw.dup, decoded] unless frozen? # a copy: an in-place edit of the column String must miss
+        @_auditable_trail = [raw.deep_dup, decoded] unless frozen? # a copy: an in-place edit of the column String must miss
         decoded.dup
       end
 
