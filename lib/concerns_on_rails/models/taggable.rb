@@ -148,8 +148,7 @@ module ConcernsOnRails
         # which permits it. The ordering is meaningless here anyway: the
         # result is sorted in Ruby below.
         def all_tags
-          where.not(taggable_field => nil)
-               .reorder(nil)
+          taggable_count_scope.where.not(taggable_field => nil)
                .distinct
                .pluck(taggable_field)
                .flat_map { |raw| taggable_split(raw) }
@@ -177,15 +176,18 @@ module ConcernsOnRails
         # GROUP BY (COUNT(a, b) is invalid SQL, an array group key is
         # meaningless, and a trailing ORDER BY breaks Postgres), so they are
         # stripped. limit/offset genuinely pick rows, so they are honoured by
-        # resolving the window to ids first -- MySQL rejects LIMIT inside an
-        # IN subquery, so the ids come back through Ruby. The window is
-        # bounded by definition, so that stays cheap.
+        # resolving the window to ids first -- with the relation's own
+        # group/having/order intact (an ORDER BY aggregate needs its GROUP BY;
+        # BatchOps.limited_keys also handles DISTINCT) -- and MySQL rejects
+        # LIMIT inside an IN subquery, so the ids come back through Ruby. The
+        # window is bounded by definition, so that stays cheap.
         def taggable_count_scope
           relation = all
-          base = relation.except(:select, :group)
-          return base.except(:order) unless (relation.limit_value || relation.offset_value) && primary_key
+          unless (relation.limit_value || relation.offset_value) && primary_key
+            return relation.except(:select, :group, :order)
+          end
 
-          unscoped.where(primary_key => base.pluck(primary_key))
+          unscoped.where(primary_key => ConcernsOnRails::Support::BatchOps.limited_keys(relation, primary_key))
         end
 
         # Split a raw stored column value into a normalized tag array. An Array

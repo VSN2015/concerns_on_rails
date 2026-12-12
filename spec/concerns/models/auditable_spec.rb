@@ -317,6 +317,17 @@ describe ConcernsOnRails::Auditable do
       p.update!(price: 3)
       expect(p.audit_trail.map { |e| e["to"] }).to eq([1, 2, 3])
     end
+
+    it "is not answered stale after an in-place edit of the audit column" do
+      p = AuditProduct.create!(price: 1).reload
+      expect(p.audit_trail.size).to eq(1)
+
+      p.audit_log.replace("[]")
+      p.save!
+
+      expect(AuditProduct.find(p.id).audit_trail).to eq([])
+      expect(p.audit_trail).to eq([])
+    end
   end
 
   describe "#last_change_for" do
@@ -572,6 +583,15 @@ describe ConcernsOnRails::Auditable do
 
       stored = klass.find(doc.id).audit_trail.first
       expect(stored.values_at("from", "to")).to eq([nil, "a"])
+    end
+
+    it "is not answered stale after an in-place edit of a nested entry of the column" do
+      doc = klass.find(klass.create!(title: "a").id)
+      expect(doc.audit_trail.first["to"]).to eq("a")
+
+      doc.audit_log.first["to"] = "edited"
+
+      expect(doc.audit_trail.first["to"]).to eq("edited")
     end
 
     it "still reads (and extends) a trail stored double-encoded by an earlier version" do

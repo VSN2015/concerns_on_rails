@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-Bug fixes from the 2026-12-02 audit of 1.37.0. **Upgrade soon if you use Auditable** (a partial `select` could erase the audit trail).
+Bug fixes from the 2026-12-02 and 2026-12-12 audits of 1.37.0. **Upgrade soon if you use Auditable** (a partial `select` could erase the audit trail).
 
 ### Upgrade notes
 
 - **Expirable:** `extend_expiry!` with a zero or negative `by:` now raises ArgumentError (it used to expire the record without firing the expire hooks; use `expire!`/`expire_in!`).
+- **Expirable/Schedulable/Publishable/SoftDeletable:** a time argument naming a day that does not exist (`"2026-02-30"`) now raises ArgumentError instead of rolling over to another day.
 
 ### Fixed
 
@@ -18,6 +19,12 @@ Bug fixes from the 2026-12-02 audit of 1.37.0. **Upgrade soon if you use Auditab
 - **Cacheable:** a `Date` `last_modified` raised on any `If-Modified-Since` request.
 - **Hashable:** `regenerate_<field>!` used the field and settings of a later (or subclass) declaration instead of its own.
 - **Expirable:** an infinite/NaN duration raises ArgumentError instead of FloatDomainError.
+- **SoftDeletable:** after a relation/association `destroy_all` rolled back, a purged-then-restored record ran its `after_destroy_commit` callbacks on its next save.
+- **Addressable:** with `fingerprint:`, saving a record loaded with a partial `select` raised MissingAttributeError.
+- **Taggable:** `all_tags` ignored the relation's `order` + `limit`/`offset` and listed tags of the wrong rows; `all_tags`/`tag_counts` on a grouped relation ordered by an aggregate with a `limit` raised.
+- **Auditable:** `audit_trail` returned the old trail after an in-place edit of the audit column.
+- **Sortable:** `reposition!` on a relation joining a has_many left gaps in the positions and over-counted `missing: :raise`.
+- **Duplicable:** a loaded has_many child marked deleted in memory only (unsaved) was left out of the copy.
 
 ## 1.37.0 (2026-11-27)
 

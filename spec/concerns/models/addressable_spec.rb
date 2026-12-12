@@ -895,6 +895,33 @@ describe ConcernsOnRails::Models::Addressable do
       expect(first.reload[:address_fingerprint]).not_to eq(second[:address_fingerprint])
     end
 
+    it "fingerprint: leaves the stored digest alone on a partial-select save that touches no address column" do
+      klass = fingerprinted(fingerprint: :address_fingerprint)
+      rec = klass.create!(apple)
+      digest = rec.reload[:address_fingerprint]
+
+      partial = klass.select(:id, :city).find(rec.id)
+      expect { partial.save!(validate: false) }.not_to raise_error
+      expect(klass.find(rec.id)[:address_fingerprint]).to eq(digest)
+
+      no_digest = klass.select(:id, :line1, :city, :state, :postal_code, :country).find(rec.id)
+      expect { no_digest.save!(validate: false) }.not_to raise_error
+      expect(klass.find(rec.id)[:address_fingerprint]).to eq(digest)
+    end
+
+    it "fingerprint: fails closed when a partial select changes an address column it cannot re-digest" do
+      klass = fingerprinted(fingerprint: :address_fingerprint)
+      rec = klass.create!(apple)
+      digest = rec.reload[:address_fingerprint]
+
+      partial = klass.select(:id, :city).find(rec.id)
+      expect { partial.update_attribute(:city, "Sunnyvale") }.to raise_error(ActiveModel::MissingAttributeError)
+
+      no_digest = klass.select(:id, :line1, :city, :state, :postal_code, :country).find(rec.id)
+      expect { no_digest.update_attribute(:city, "Sunnyvale") }.to raise_error(ActiveModel::MissingAttributeError)
+      expect(klass.find(rec.id)[:address_fingerprint]).to eq(digest)
+    end
+
     it "validates fingerprint: and requires it for with_address" do
       expect { fingerprinted(fingerprint: :nope) }.to raise_error(ArgumentError, /'nope' does not exist/)
       expect { klass.with_address("abc") }

@@ -168,12 +168,19 @@ module ConcernsOnRails
       # military zone but Z: Date._parse reads "7:30p" as 07:30 in zone P
       # (UTC-3), 13 hours from the 19:30 meant.
       def readable_parts?(parts, string)
-        parts.key?(:year) && !parts.key?(:yday) && parts_in_range?(parts) &&
+        parts.key?(:year) && !parts.key?(:yday) && parts_in_range?(parts) && real_date?(parts) &&
           !parts[:zone].to_s.match?(/\A[a-y]\z/i) && parts[:year] == ::Date._parse(string)[:year]
       end
 
       def parts_in_range?(parts)
         PART_RANGES.all? { |part, range| !parts.key?(part) || range.cover?(parts[part]) }
+      end
+
+      # Each part is in range, but "2026-02-30" is not a day: Time.zone.parse
+      # rolls it over to March 2nd (a date column refuses it). Proleptic
+      # Gregorian, as Time.zone.parse reads it ("1582-10-10" is a real day).
+      def real_date?(parts)
+        !(parts.key?(:mon) && parts.key?(:mday)) || ::Date.valid_date?(parts[:year], parts[:mon], parts[:mday], ::Date::GREGORIAN)
       end
 
       def date_words_only?(string, parts)

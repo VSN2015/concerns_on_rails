@@ -57,6 +57,18 @@ RSpec.describe ConcernsOnRails::Support::TimeValue do
       expect { cast!("junk", accepts: "a Time, or nil for now") }.to raise_error(ArgumentError, /pass a Time, or nil for now\z/)
     end
 
+    it "refuses a calendar date that does not exist instead of letting Time roll it over" do
+      ["2026-02-30", "2026-06-31 10:00", "2026-02-29", "Feb 30 2026"].each do |bad|
+        expect { cast!(bad) }.to raise_error(ArgumentError, /cannot be parsed as a time for 'happened_at'/), bad
+      end
+      expect(cast!("2028-02-29")).to eq(Time.utc(2028, 2, 29))
+    end
+
+    it "reads the calendar as proleptic Gregorian, like Time.zone.parse" do
+      expect(cast!("1582-10-10")).to eq(Time.utc(1582, 10, 10)) # inside the Julian switch gap, a real day here
+      expect { cast!("1500-02-29") }.to raise_error(ArgumentError, /cannot be parsed as a time for 'happened_at'/)
+    end
+
     # Under time-zone awareness the column's cast is Time.zone.parse, which
     # finds a date in almost anything: "junk" is June 1st ("jun"), "Monday"
     # and "10:30" are today. A String argument must name a year.

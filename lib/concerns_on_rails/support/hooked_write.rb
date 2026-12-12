@@ -117,11 +117,20 @@ module ConcernsOnRails
       #
       # Whatever the flags were before the write is what they are after an
       # aborted one. (A no-op wherever Rails already leaves them alone.)
+      #
+      # The same goes for the commit-callback triggers (`destroy`/`update` set
+      # them, only a full rollback or a commit clears them): a purge rolled
+      # back by its batch left `@_trigger_destroy_callback` set on the restored
+      # record, so its next ordinary commit ran after_destroy_commit.
+      TRIGGER_IVARS = %i[@_trigger_destroy_callback @_trigger_update_callback].freeze
+
       def identity_snapshot(record)
         { id: record.id,
           new_record: record.instance_variable_get(:@new_record),
           destroyed: record.instance_variable_get(:@destroyed),
-          previously_new_record: record.instance_variable_get(:@previously_new_record) }
+          previously_new_record: record.instance_variable_get(:@previously_new_record),
+          triggers: TRIGGER_IVARS.select { |ivar| record.instance_variable_defined?(ivar) }
+                                 .to_h { |ivar| [ivar, record.instance_variable_get(ivar)] } }
       end
 
       def restore_identity!(record, identity)
@@ -132,6 +141,13 @@ module ConcernsOnRails
         record.instance_variable_set(:@destroyed, identity[:destroyed])
         if record.instance_variable_defined?(:@previously_new_record)
           record.instance_variable_set(:@previously_new_record, identity[:previously_new_record])
+        end
+        TRIGGER_IVARS.each do |ivar|
+          if identity[:triggers].key?(ivar)
+            record.instance_variable_set(ivar, identity[:triggers][ivar])
+          elsif record.instance_variable_defined?(ivar)
+            record.remove_instance_variable(ivar)
+          end
         end
         return if record.id == identity[:id]
 
