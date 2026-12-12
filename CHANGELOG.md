@@ -21,7 +21,7 @@ Bug fixes from the 2026-12-02 and 2026-12-12 audits of 1.37.0. **Upgrade soon if
 - **Expirable:** an infinite/NaN duration raises ArgumentError instead of FloatDomainError.
 - **SoftDeletable:** after a relation/association `destroy_all` rolled back, a purged-then-restored record ran its `after_destroy_commit` callbacks on its next save.
 - **Addressable:** with `fingerprint:`, saving a record loaded with a partial `select` raised MissingAttributeError.
-- **Taggable:** `all_tags` ignored the relation's `order` + `limit`/`offset` and listed tags of the wrong rows.
+- **Taggable:** `all_tags` ignored the relation's `order` + `limit`/`offset` and listed tags of the wrong rows; `all_tags`/`tag_counts` on a grouped relation ordered by an aggregate with a `limit` raised.
 - **Auditable:** `audit_trail` returned the old trail after an in-place edit of the audit column.
 - **Sortable:** `reposition!` on a relation joining a has_many left gaps in the positions and over-counted `missing: :raise`.
 - **Duplicable:** a loaded has_many child marked deleted in memory only (unsaved) was left out of the copy.

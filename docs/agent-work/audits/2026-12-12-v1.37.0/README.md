@@ -18,3 +18,10 @@ Not fixed / follow-ups:
 - G: ~150 public gem controller methods (callbacks, handlers, class_attribute writers) are `action_methods`; reachable only through a wildcard `:action` route. Making them private is an API change.
 - F: controller `sortable_by` re-declared in a subclass resets omitted `direction:` (no inheritance contract defined).
 - C-2 remainder: a has_many child restored only in memory is still excluded (has_one copies it).
+
+Round 2 (review of the fixes): security review caught E-1 failing OPEN (a partial-select save changing
+an address kept a stale fingerprint) → now fails closed; reviewer caught Taggable's window raising on a
+grouped/aggregate-ordered relation (now via BatchOps.limited_keys, fixes tag_counts too), Auditable's
+shallow dup on a native JSON column, and real_date? using the Julian switch. Re-review: APPROVE.
+Verified: full suite 4035/0; changed specs green on Rails 6.0, 6.1, 7.0, 7.1, 7.2, 8.1 (8.0 gemfile
+doesn't boot locally — known uri lockfile conflict).
