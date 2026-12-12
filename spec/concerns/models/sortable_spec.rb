@@ -389,6 +389,24 @@ describe ConcernsOnRails::Sortable do
       expect { Task.reposition!([b.id], missing: :nope) }.to raise_error(ArgumentError, /missing: must be :append or :raise/)
     end
 
+    it "numbers each row once when the relation joins a has_many (repeated ids)" do
+      ActiveRecord::Schema.define do
+        create_table :task_notes, force: true do |t|
+          t.integer :task_id
+        end
+      end
+      stub_const("TaskNote", Class.new(TestModel) { self.table_name = "task_notes" })
+      Task.has_many :task_notes, class_name: "TaskNote", foreign_key: :task_id
+      [a, b, c].each { |task| 2.times { TaskNote.create!(task_id: task.id) } }
+      joined = Task.joins(:task_notes)
+
+      expect { joined.reposition!([c.id], missing: :raise) }.to raise_error(ArgumentError, /2 record\(s\)/)
+      expect(joined.reposition!([c.id])).to eq(3)
+      expect(Task.unscoped.order(:position).pluck(:id, :position)).to eq([[c.id, 1], [a.id, 2], [b.id, 3]])
+    ensure
+      ActiveRecord::Base.connection.drop_table(:task_notes, if_exists: true)
+    end
+
     it "rejects ids outside the relation and duplicates, and stays inside a scoped relation" do
       ActiveRecord::Schema.define do
         create_table :scoped_tasks, force: true do |t|

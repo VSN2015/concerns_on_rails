@@ -510,6 +510,9 @@ module ConcernsOnRails
       def stamp_address_fingerprint
         column = self.class.addressable_fingerprint_column
         return unless column
+        # A partial `select` load lacks a column: the digest cannot be recomputed,
+        # so the stored one stays as it is (as normalization skips it too).
+        return unless ([column] + self.class.addressable_fields.values).all? { |name| has_attribute?(name) }
 
         fingerprint = address_fingerprint
         self[column] = fingerprint unless self[column] == fingerprint

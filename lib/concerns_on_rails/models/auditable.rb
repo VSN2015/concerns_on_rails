@@ -161,10 +161,10 @@ module ConcernsOnRails
       def audit_trail
         raw = Support::NativeJson.reread(self, self.class.auditable_into, self[self.class.auditable_into])
         cached = @_auditable_trail
-        return cached[1].dup if cached && (cached[0].equal?(raw) || cached[0] == raw)
+        return cached[1].dup if cached && cached[0] == raw
 
         decoded = auditable_decode(raw)
-        @_auditable_trail = [raw, decoded] unless frozen?
+        @_auditable_trail = [raw.dup, decoded] unless frozen? # a copy: an in-place edit of the column String must miss
         decoded.dup
       end
 

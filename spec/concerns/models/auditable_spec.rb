@@ -317,6 +317,17 @@ describe ConcernsOnRails::Auditable do
       p.update!(price: 3)
       expect(p.audit_trail.map { |e| e["to"] }).to eq([1, 2, 3])
     end
+
+    it "is not answered stale after an in-place edit of the audit column" do
+      p = AuditProduct.create!(price: 1).reload
+      expect(p.audit_trail.size).to eq(1)
+
+      p.audit_log.replace("[]")
+      p.save!
+
+      expect(AuditProduct.find(p.id).audit_trail).to eq([])
+      expect(p.audit_trail).to eq([])
+    end
   end
 
   describe "#last_change_for" do

@@ -300,6 +300,17 @@ describe ConcernsOnRails::Taggable do
       expect(TagArticle.all_tags).to eq(%w[go rails ruby])
     end
 
+    it "lists the tags of the rows a caller's ORDER + LIMIT/OFFSET window selects, like tag_counts" do
+      TagArticle.create!(title: "a", tag_list: "old")
+      TagArticle.create!(title: "b", tag_list: "mid")
+      TagArticle.create!(title: "c", tag_list: "new, fresh")
+
+      newest = TagArticle.order(id: :desc).limit(1)
+      expect(newest.tag_counts.keys).to match_array(%w[new fresh])
+      expect(newest.all_tags).to eq(%w[fresh new])
+      expect(TagArticle.order(id: :desc).limit(1).offset(1).all_tags).to eq(["mid"])
+    end
+
     context "when the model carries an ordering default_scope" do
       # SELECT DISTINCT with an ORDER BY on a column that is not in the select
       # list is a hard error on PostgreSQL ("for SELECT DISTINCT, ORDER BY

@@ -335,7 +335,13 @@ module ConcernsOnRails
         return duplicable_loaded_one(loaded, rows, trash) unless association.reflection.collection?
 
         by_id = loaded.reject(&:new_record?).index_by(&:id)
-        duplicable_live(rows.map { |row| by_id.fetch(row.id, row) } + loaded.select(&:new_record?), trash)
+        # The saved stamp decides live vs trashed (like the has_one path): a row is
+        # live here, so a loaded record trashed only in memory yields to its row.
+        merged = rows.map do |row|
+          record = by_id.fetch(row.id, row)
+          trash && record[trash].present? && !record.marked_for_destruction? ? row : record
+        end
+        duplicable_live(merged + loaded.select(&:new_record?), trash)
       end
 
       # The target's records that win over their rows: all of a loaded one, only

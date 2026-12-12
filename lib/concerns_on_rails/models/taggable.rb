@@ -148,8 +148,7 @@ module ConcernsOnRails
         # which permits it. The ordering is meaningless here anyway: the
         # result is sorted in Ruby below.
         def all_tags
-          where.not(taggable_field => nil)
-               .reorder(nil)
+          taggable_count_scope.where.not(taggable_field => nil)
                .distinct
                .pluck(taggable_field)
                .flat_map { |raw| taggable_split(raw) }

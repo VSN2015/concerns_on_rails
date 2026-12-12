@@ -232,7 +232,7 @@ module ConcernsOnRails
 
           key_columns = ConcernsOnRails::Support::PrimaryKey.columns(self)
           current = all.reorder(sortable_field => sortable_direction, **key_columns.to_h { |column| [column.to_sym, :asc] })
-                       .pluck(*key_columns)
+                       .pluck(*key_columns).uniq # a joined has_many repeats a row
           unknown = ids - current
           raise ArgumentError, "#{LABEL}: id(s) #{sortable_id_list(unknown)} are not in this relation" if unknown.any?
 

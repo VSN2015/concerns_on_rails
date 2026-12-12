@@ -895,6 +895,19 @@ describe ConcernsOnRails::Models::Addressable do
       expect(first.reload[:address_fingerprint]).not_to eq(second[:address_fingerprint])
     end
 
+    it "fingerprint: leaves the stored digest alone when a partial select did not load the address columns" do
+      klass = fingerprinted(fingerprint: :address_fingerprint)
+      rec = klass.create!(apple)
+      digest = rec.reload[:address_fingerprint]
+
+      partial = klass.select(:id, :city).find(rec.id)
+      expect { partial.update_attribute(:city, "Sunnyvale") }.not_to raise_error
+      expect(klass.find(rec.id)[:address_fingerprint]).to eq(digest)
+
+      no_digest = klass.select(:id, :line1, :city, :state, :postal_code, :country).find(rec.id)
+      expect { no_digest.update_attribute(:city, "Cupertino") }.not_to raise_error
+    end
+
     it "validates fingerprint: and requires it for with_address" do
       expect { fingerprinted(fingerprint: :nope) }.to raise_error(ArgumentError, /'nope' does not exist/)
       expect { klass.with_address("abc") }

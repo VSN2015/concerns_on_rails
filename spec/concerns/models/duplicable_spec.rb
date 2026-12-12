@@ -536,6 +536,27 @@ RSpec.describe ConcernsOnRails::Models::Duplicable do
         expect(copied_bodies(original.duplicate!)).to eq(%w[kept])
       end
 
+      # The SAVED stamp decides live vs trashed (like the has_one form): a loaded
+      # child trashed only in memory is still a live row, so it is copied.
+      it "copies a loaded has_many child trashed only in memory, and still leaves out one trashed in the DB" do
+        soft = child_class do
+          include ConcernsOnRails::Models::SoftDeletable
+
+          soft_deletable_by :deleted_at, default_scope: false
+        end
+        parent = parent_with(:has_many, soft)
+        original = parent.create!(title: "course")
+        DupChild.create!(dup_invoice_id: original.id, body: "memory")
+        DupChild.create!(dup_invoice_id: original.id, body: "kept")
+        DupChild.create!(dup_invoice_id: original.id, body: "trashed").soft_delete!
+        original.dup_children.load.find { |child| child.body == "memory" }.deleted_at = Time.zone.now # unsaved
+
+        copy = original.duplicate!
+
+        expect(copied_bodies(copy)).to eq(%w[memory kept])
+        expect(DupChild.where(dup_invoice_id: copy.id, deleted_at: nil).count).to eq(2)
+      end
+
       # LIMIT 1 over the peeled rows picked the hidden draft (the lower id)
       # instead of the child `original.dup_children` shows.
       it "copies the has_one child its reader returns, not a hidden draft" do

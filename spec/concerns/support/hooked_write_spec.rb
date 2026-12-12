@@ -455,6 +455,66 @@ describe ConcernsOnRails::Support::HookedWrite do
     end
   end
 
+  describe "a purge rolled back by its batch" do
+    before do
+      ActiveRecord::Schema.define do
+        create_table(:purge_posts, force: true) { |t| t.string :title }
+        create_table :purge_comments, force: true do |t|
+          t.integer :purge_post_id
+          t.string :body
+          t.datetime :deleted_at
+        end
+      end
+      stub_const("PurgeComment", Class.new(TestModel) do
+        self.table_name = "purge_comments"
+        include ConcernsOnRails::Models::SoftDeletable
+        validates :body, presence: true
+        class_attribute :log, default: []
+        after_destroy_commit { self.class.log += [[:destroy_commit, id]] }
+      end)
+      stub_const("PurgePost", Class.new(TestModel) do
+        self.table_name = "purge_posts"
+        has_many :all_comments, -> { with_deleted }, class_name: "PurgeComment", foreign_key: :purge_post_id
+      end)
+    end
+
+    # The second live row cannot be soft-deleted (invalid), so the batch raises after the trashed one was purged.
+    def trashed_and_invalid(post_id = nil)
+      trashed = PurgeComment.create!(purge_post_id: post_id, body: "old")
+      trashed.soft_delete!
+      live = PurgeComment.create!(purge_post_id: post_id, body: "x")
+      PurgeComment.where(id: live.id).update_all(body: "")
+      trashed
+    end
+
+    it "does not run after_destroy_commit on the restored record's next update (association destroy_all)" do
+      post = PurgePost.create!(title: "p")
+      trashed = trashed_and_invalid(post.id)
+      comments = post.all_comments.load
+
+      expect { post.all_comments.destroy_all }.to raise_error(ActiveRecord::RecordNotSaved)
+      instance = comments.find { |c| c.id == trashed.id }
+      expect(instance).not_to be_destroyed
+
+      instance.update!(body: "edited")
+      expect(PurgeComment.log).to eq([])
+    end
+
+    it "does not run after_destroy_commit on the restored record's next update (loaded relation in a caller's transaction)" do
+      trashed = trashed_and_invalid
+      relation = nil
+      PurgeComment.transaction do
+        relation = PurgeComment.with_deleted.order(:id).load
+        expect { relation.destroy_all }.to raise_error(ActiveRecord::RecordNotSaved)
+      end
+      instance = relation.to_a.find { |c| c.id == trashed.id }
+      expect(instance).not_to be_destroyed
+
+      instance.update!(body: "edited")
+      expect(PurgeComment.log).to eq([])
+    end
+  end
+
   it "skips a hook passed as nil" do
     expect(described_class.run(item) { item.update(state: "new") }).to be(true)
     expect(item.log).to be_nil
