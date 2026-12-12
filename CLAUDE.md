@@ -347,7 +347,7 @@ and may be called multiple times, rather than the `<concern>_by` form.)
   position only when its acts_as_list scope names the copied association's foreign key — the
   copy goes into the new parent's own list — else it is blanked too, an opaque String scope
   included; children are fed to acts_as_list in position order; a child/has_one target `marked_for_destruction?` — nested `_destroy` —
-  is skipped, loaded or not, via `duplicable_without_marked`; edited/new target records win over their rows, loaded or not, via `duplicable_merge_loaded`; a HABTM copy re-links only PERSISTED records, to fresh rows read in one query by saved primary key, never the original's in-memory ones — known limit: validating the copy still writes a linked row a `before_validation` rewrites) so sibling concerns regenerate on save; a Duplicable
+  is skipped, loaded or not, via `duplicable_without_marked`; edited/new target records win over their rows, loaded or not, via `duplicable_merge_loaded` (except one trashed only in memory: the SAVED stamp decides, so its stored row is copied); a HABTM copy re-links only PERSISTED records, to fresh rows read in one query by saved primary key, never the original's in-memory ones — known limit: validating the copy still writes a linked row a `before_validation` rewrites) so sibling concerns regenerate on save; a Duplicable
   child copies via its OWN rules (recursive graphs); `on_duplicate(copy)`
   hook. `duplicate!` re-reads the counters + `lock_version` of the copy and of every nested Duplicable copy inside its save transaction, with one SELECT per class in the copied graph (never per record).
 
